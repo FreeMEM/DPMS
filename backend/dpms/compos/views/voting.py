@@ -290,6 +290,23 @@ class AttendeeVerificationViewSet(viewsets.ModelViewSet):
 
         return queryset.order_by("-created")
 
+    @action(detail=False, methods=["get"], permission_classes=[IsAuthenticated])
+    def me(self, request):
+        """
+        Whether the current user is a verified attendee of an edition.
+
+        GET /api/attendee-verification/me/?edition={id}
+        """
+        edition_id = request.query_params.get("edition", "")
+        if not edition_id.isdigit():
+            return Response(
+                {"error": "Edition ID required"}, status=status.HTTP_400_BAD_REQUEST
+            )
+        is_verified = AttendeeVerification.objects.filter(
+            user=request.user, edition_id=int(edition_id), is_verified=True
+        ).exists()
+        return Response({"edition": int(edition_id), "is_verified": is_verified})
+
     @action(detail=False, methods=["get"])
     def stats(self, request):
         """
