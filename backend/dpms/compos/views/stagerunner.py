@@ -8,6 +8,7 @@ from rest_framework.parsers import MultiPartParser, FormParser, JSONParser
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from django.db.models import Sum, Count
+from django.db.models.functions import Coalesce
 
 from dpms.compos.models import (
     StageRunnerConfig,
@@ -20,7 +21,6 @@ from dpms.compos.models import (
     HasCompo,
     Edition,
     Sponsor,
-    Vote,
 )
 from dpms.compos.serializers import (
     StageRunnerConfigSerializer,
@@ -1065,23 +1065,22 @@ class StageRunnerDataViewSet(viewsets.ViewSet):
         """
         has_compo = get_object_or_404(HasCompo, pk=has_compo_id)
 
+        # Scores and vote counts in the same query, and the files the
+        # serializer needs in one more, instead of several queries per production.
         productions = Production.objects.filter(
             edition=has_compo.edition,
             compo=has_compo.compo
-        )
+        ).annotate(
+            total_score=Coalesce(Sum('votes__score'), 0),
+            votes_count=Count('votes'),
+        ).prefetch_related('files')
 
         results = []
         for prod in productions:
-            # Calculate score from votes
-            votes = Vote.objects.filter(production=prod)
-            total_score = votes.aggregate(
-                total=Sum('score')
-            )['total'] or 0
-
             results.append({
                 'production': ProductionForStageSerializer(prod).data,
-                'score': float(total_score),
-                'votes_count': votes.count(),
+                'score': float(prod.total_score),
+                'votes_count': prod.votes_count,
                 'position': 0  # Will be set after sorting
             })
 

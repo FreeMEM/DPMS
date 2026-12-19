@@ -5,6 +5,7 @@ from rest_framework.decorators import action
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated, AllowAny
 from rest_framework.parsers import MultiPartParser, FormParser
+from django.db.models import Count, Q
 
 from dpms.compos.models import GalleryImage, Edition
 from dpms.compos.serializers import (
@@ -150,25 +151,25 @@ class GalleryImageViewSet(viewsets.ModelViewSet):
 
         GET /api/gallery/editions_with_images/
         """
-        editions = Edition.objects.filter(
-            gallery_images__is_deleted=False,
-            gallery_images__is_active=True,
-            gallery_images__public=True
-        ).distinct().order_by('-start_date')
+        # Counted in the same query instead of one count per edition.
+        editions = Edition.objects.annotate(
+            image_count=Count(
+                'gallery_images',
+                filter=Q(
+                    gallery_images__is_deleted=False,
+                    gallery_images__is_active=True,
+                    gallery_images__public=True,
+                ),
+            )
+        ).filter(image_count__gt=0).order_by('-start_date')
 
         data = []
         for edition in editions:
-            image_count = GalleryImage.objects.filter(
-                edition=edition,
-                is_deleted=False,
-                is_active=True,
-                public=True
-            ).count()
             data.append({
                 'id': edition.id,
                 'title': edition.title,
                 'start_date': edition.start_date,
-                'image_count': image_count
+                'image_count': edition.image_count
             })
 
         return Response(data)
