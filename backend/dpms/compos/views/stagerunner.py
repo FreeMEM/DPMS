@@ -36,7 +36,6 @@ from dpms.compos.serializers import (
     StageControlSerializer,
     StageControlDetailSerializer,
     StageControlNavigateSerializer,
-    StageControlCommandSerializer,
     ProductionForStageSerializer,
     SponsorForStageSerializer,
     CreateFromTemplateSerializer,
@@ -469,45 +468,6 @@ class StageControlViewSet(viewsets.ModelViewSet):
         control = self.get_object()
         control.is_playing = not control.is_playing
         control.command = 'play' if control.is_playing else 'pause'
-        control.save()
-
-        return Response(StageControlDetailSerializer(control).data)
-
-    @action(detail=True, methods=['post'], permission_classes=[IsAuthenticated, IsAdminUser], url_path='set-countdown')
-    def set_countdown(self, request, pk=None):
-        """
-        Set countdown target.
-
-        POST /api/stage-control/<id>/set-countdown/
-        Body: {"target": "2025-12-31T23:59:59Z"}
-        """
-        control = self.get_object()
-        target = request.data.get('target')
-
-        if target:
-            from django.utils.dateparse import parse_datetime
-            control.countdown_target = parse_datetime(target)
-        else:
-            control.countdown_target = None
-
-        control.save()
-
-        return Response(StageControlDetailSerializer(control).data)
-
-    @action(detail=True, methods=['post'], permission_classes=[IsAuthenticated, IsAdminUser])
-    def command(self, request, pk=None):
-        """
-        Send a command to the visualizer.
-
-        POST /api/stage-control/<id>/command/
-        Body: {"command": "next"}
-        """
-        control = self.get_object()
-        serializer = StageControlCommandSerializer(data=request.data)
-        serializer.is_valid(raise_exception=True)
-
-        cmd = serializer.validated_data['command']
-        control.command = cmd
         control.save()
 
         return Response(StageControlDetailSerializer(control).data)
@@ -1112,16 +1072,6 @@ class StageRunnerDataViewSet(viewsets.ViewSet):
         sponsors = Sponsor.objects.filter(editions=edition).order_by('display_order')
 
         return Response(SponsorForStageSerializer(sponsors, many=True).data)
-
-    @action(detail=False, methods=['get'], url_path='production/(?P<production_id>[^/.]+)')
-    def production_detail(self, request, production_id=None):
-        """
-        Get production details including video URL.
-
-        GET /api/stagerunner-data/production/<production_id>/
-        """
-        production = get_object_or_404(Production, pk=production_id)
-        return Response(ProductionForStageSerializer(production).data)
 
     @action(detail=False, methods=['get'], url_path='edition/(?P<edition_id>[^/.]+)')
     def edition_info(self, request, edition_id=None):
