@@ -235,25 +235,22 @@ class VoteSerializer(serializers.ModelSerializer):
             "created",
             "modified",
         ]
-        read_only_fields = ["id", "is_jury_vote", "created", "modified"]
-
-    def create(self, validated_data):
-        """Set user to current user"""
-        validated_data["user"] = self.context["request"].user
-        return super().create(validated_data)
-
-    def validate(self, data):
-        """Run model clean validation"""
-        instance = Vote(**data)
-        if not instance.pk:
-            # Set user for validation
-            instance.user = self.context["request"].user
-        instance.clean()
-        return data
+        # Read-only: votes are created with VoteCreateSerializer and edited
+        # with VoteUpdateSerializer.
+        read_only_fields = [
+            "id",
+            "user",
+            "production",
+            "score",
+            "comment",
+            "is_jury_vote",
+            "created",
+            "modified",
+        ]
 
 
 class VoteCreateSerializer(serializers.ModelSerializer):
-    """Simplified serializer for creating and updating votes"""
+    """Simplified serializer for creating votes"""
 
     class Meta:
         model = Vote
@@ -271,11 +268,44 @@ class VoteCreateSerializer(serializers.ModelSerializer):
         return super().create(validated_data)
 
     def validate(self, data):
-        """Run model clean validation only on creation"""
-        if not self.instance:
-            instance = Vote(**data)
-            instance.user = self.context["request"].user
-            instance.clean()
+        """Run model clean validation"""
+        instance = Vote(**data)
+        instance.user = self.context["request"].user
+        instance.clean()
+        return data
+
+
+class VoteUpdateSerializer(serializers.ModelSerializer):
+    """
+    Serializer for editing a vote: only the score and the comment can change.
+    The vote keeps its user, production and jury flag, and goes through the
+    same checks as when it was cast (open voting period, voting mode, jury,
+    verified attendee).
+    """
+
+    class Meta:
+        model = Vote
+        fields = [
+            "id",
+            "user",
+            "production",
+            "score",
+            "comment",
+            "is_jury_vote",
+        ]
+        read_only_fields = ["id", "user", "production", "is_jury_vote"]
+
+    def validate(self, data):
+        """Apply the new values to the stored vote and run model clean validation"""
+        vote = Vote(
+            pk=self.instance.pk,
+            user=self.instance.user,
+            production=self.instance.production,
+            is_jury_vote=self.instance.is_jury_vote,
+            score=data.get("score", self.instance.score),
+            comment=data.get("comment", self.instance.comment),
+        )
+        vote.clean()
         return data
 
 
