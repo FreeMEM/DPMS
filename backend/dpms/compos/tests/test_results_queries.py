@@ -1,6 +1,7 @@
 """Results and gallery: same data, and a fixed number of queries however many rows."""
 
 import pytest
+from django.contrib.auth.models import Group
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
 from rest_framework.test import APIClient
@@ -72,8 +73,14 @@ def add_production(has_compo, owner, title, scores, video=False):
 
 
 def get_results(has_compo):
+    # As an organizer: without a session only the revealed positions come back
+    # (see test_results_reveal.py).
+    admin = make_user()
+    admin.groups.add(Group.objects.get(name="DPMS Admins"))
+    client = APIClient()
+    client.force_authenticate(admin)
     with CaptureQueriesContext(connection) as ctx:
-        r = APIClient().get(f"/api/stagerunner-data/results/{has_compo.pk}/")
+        r = client.get(f"/api/stagerunner-data/results/{has_compo.pk}/")
     assert r.status_code == 200, r.content
     return r.json(), len(ctx.captured_queries)
 

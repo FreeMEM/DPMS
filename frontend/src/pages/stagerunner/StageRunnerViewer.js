@@ -175,11 +175,15 @@ const StageRunnerViewer = () => {
   const slides = config?.slides?.filter(s => s.is_active) || [];
   const currentSlide = slides[currentSlideIndex];
 
-  // Fetch dynamic data based on current slide
-  const { compoData, resultsData, sponsors, edition } = useStageRunnerData(config, currentSlide);
-
   // Stage control for remote synchronization (polls every 5 seconds)
   const { control } = useStageControl(config?.id, 5000);
+
+  // Fetch dynamic data based on current slide
+  const { compoData, resultsData, sponsors, edition } = useStageRunnerData(
+    config,
+    currentSlide,
+    control?.revealed_positions || 0
+  );
 
   // Production navigation for compo slides
   const productions = useMemo(() => compoData?.productions || [], [compoData?.productions]);
@@ -457,6 +461,7 @@ const StageRunnerViewer = () => {
             showPosition={element.list_show_position}
             showScore={element.list_show_score}
             revealedPositions={control?.revealed_positions || 0}
+            totalCount={resultsData?.total_count}
             styles={styles}
           />
         );
