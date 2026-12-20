@@ -30,6 +30,7 @@ from dpms.compos.serializers import (
     JuryMemberCreateSerializer,
     VoteSerializer,
     VoteCreateSerializer,
+    VoteUpdateSerializer,
     VotingPeriodSerializer,
     VotingResultsSerializer,
     VotingStatsSerializer,
@@ -396,8 +397,10 @@ class VoteViewSet(viewsets.ModelViewSet):
 
     def get_serializer_class(self):
         """Return appropriate serializer"""
-        if self.action in ("create", "update", "partial_update"):
+        if self.action == "create":
             return VoteCreateSerializer
+        if self.action in ("update", "partial_update"):
+            return VoteUpdateSerializer
         return VoteSerializer
 
     def get_queryset(self):
