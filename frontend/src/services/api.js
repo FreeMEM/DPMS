@@ -89,7 +89,6 @@ export const votingAPI = {
   myVotes: (editionId) => getAxios().get('/api/votes/my_votes/', { params: { edition: editionId } }),
   vote: (data) => getAxios().post('/api/votes/', data),
   updateVote: (id, data) => getAxios().patch(`/api/votes/${id}/`, data),
-  deleteVote: (id) => getAxios().delete(`/api/votes/${id}/`),
   currentPeriods: () => getAxios().get('/api/voting-periods/current/'),
   getConfig: (editionId) => getAxios().get('/api/voting-config/', { params: { edition: editionId } }),
 };
