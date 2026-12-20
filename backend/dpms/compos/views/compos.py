@@ -12,7 +12,7 @@ from dpms.compos.serializers import (
     HasCompoSerializer,
     ProductionSerializer,
 )
-from dpms.compos.permissions import IsAdminOrReadOnly, IsOwnerOrAdmin
+from dpms.compos.permissions import IsAdminOrReadOnly, IsAdminUser, IsOwnerOrAdmin
 
 
 class CompoViewSet(viewsets.ModelViewSet):
@@ -76,7 +76,7 @@ class HasCompoViewSet(viewsets.ModelViewSet):
 
     queryset = HasCompo.objects.all().select_related('edition', 'compo', 'created_by')
     serializer_class = HasCompoSerializer
-    permission_classes = [IsAuthenticated, IsOwnerOrAdmin]
+    permission_classes = [IsAuthenticated, IsAdminUser]
 
     def get_queryset(self):
         """Filter by edition or compo if specified"""
@@ -97,4 +97,5 @@ class HasCompoViewSet(viewsets.ModelViewSet):
         """Set permissions based on action"""
         if self.action in ['list', 'retrieve']:
             return [AllowAny()]
-        return [IsAuthenticated(), IsOwnerOrAdmin()]
+        # Adding a compo to an edition, or changing its dates, is for organizers
+        return [IsAuthenticated(), IsAdminUser()]
