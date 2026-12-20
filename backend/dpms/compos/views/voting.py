@@ -269,7 +269,10 @@ class AttendeeVerificationViewSet(viewsets.ModelViewSet):
     queryset = AttendeeVerification.objects.all().select_related(
         "user", "edition", "verified_by"
     )
-    permission_classes = [IsAuthenticated, IsOwnerOrAdmin]
+    # Verifying an attendee is what lets them vote, and the list shows
+    # everybody's email: organizers only. Attendees verify themselves by
+    # redeeming an attendance code (AttendanceCodeViewSet.use).
+    permission_classes = [IsAuthenticated, IsAdminUser]
 
     def get_serializer_class(self):
         """Return appropriate serializer"""
