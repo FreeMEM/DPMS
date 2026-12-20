@@ -4,6 +4,13 @@ on:
   push:
     branches:
       - main
+  # Manual run, e.g. to restart the backend when a deploy left it on old code
+  workflow_dispatch:
+    inputs:
+      restart_backend:
+        description: "Restart the backend (runs migrations) even if this commit is already deployed"
+        type: boolean
+        default: false
 
 # Cancel in-progress deploys when a new push arrives
 concurrency:
@@ -33,6 +40,15 @@ jobs:
           git -c safe.directory=/var/www/DPMS fetch origin main
           TARGET=$(git -c safe.directory=/var/www/DPMS rev-parse origin/main)
           echo "target=$TARGET" >> $GITHUB_OUTPUT
+
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ inputs.restart_backend }}" = "true" ]; then
+            echo "Manual run: restarting the backend."
+            echo "need_backend_build=false" >> $GITHUB_OUTPUT
+            echo "need_frontend_build=false" >> $GITHUB_OUTPUT
+            echo "need_backend_restart=true" >> $GITHUB_OUTPUT
+            echo "need_nginx_restart=false" >> $GITHUB_OUTPUT
+            exit 0
+          fi
 
           # We can't use `git rev-parse HEAD` as the "previous" state: the
           # self-hosted runner lives on the same server as the repo, so pushes
@@ -107,6 +123,15 @@ jobs:
             # Full `up -d` recrea los contenedores con imagen nueva.
             docker compose -f production.yml up -d
             RESTARTED="true"
+            # `up -d` solo recrea los contenedores cuya imagen o configuración
+            # cambió. El backend y nginx montan el código y site.conf desde el
+            # host: si solo cambió eso, siguen con lo viejo hasta reiniciarlos.
+            if [ "${{ steps.changes.outputs.need_backend_restart }}" = "true" ] && [ "${{ steps.changes.outputs.need_backend_build }}" != "true" ]; then
+              docker compose -f production.yml restart backend_party
+            fi
+            if [ "${{ steps.changes.outputs.need_nginx_restart }}" = "true" ]; then
+              docker compose -f production.yml restart nginx
+            fi
           else
             # Sin rebuild, reiniciamos sólo lo que haya cambiado. Los servicios
             # son independientes (backend y nginx), así que ambos pueden
