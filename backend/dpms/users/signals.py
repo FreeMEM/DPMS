@@ -1,10 +1,21 @@
+from django.apps import apps as global_apps
+from django.contrib.auth.management import create_permissions
 from django.db.models.signals import post_migrate
-from django.apps import apps
+
+# Apps whose permissions are given to the DPMS groups.
+PERMISSION_APPS = ("users", "compos")
 
 
-def create_groups_and_permissions(sender, **kwargs):
+def create_groups_and_permissions(sender, using="default", apps=global_apps, **kwargs):
     if sender.name != "dpms.users":
         return
+
+    # Each app creates its permissions in its own post_migrate, and dpms.users
+    # runs before dpms.compos: make sure they all exist before assigning them.
+    for label in PERMISSION_APPS:
+        create_permissions(
+            global_apps.get_app_config(label), verbosity=0, using=using, apps=apps
+        )
 
     Group = apps.get_model("auth", "Group")
     Permission = apps.get_model("auth", "Permission")
@@ -58,20 +69,18 @@ def create_groups_and_permissions(sender, **kwargs):
         ],
     }
 
-    for group_name, permissions in groups_permissions.items():
-        group, created = Group.objects.get_or_create(name=group_name)
-        if created:
-            # Solo asignar permisos si el grupo fue creado
-            for perm_codename in permissions:
-                try:
-                    permission = Permission.objects.get(codename=perm_codename)
-                    group.permissions.add(permission)
-                except Permission.DoesNotExist:
-                    print(
-                        f"El permiso '{perm_codename}' no existe. Verifica los permisos."
-                    )
-        else:
-            print(f"El grupo '{group_name}' ya existe. No se modificaron los permisos.")
+    for group_name, codenames in groups_permissions.items():
+        group, _ = Group.objects.using(using).get_or_create(name=group_name)
+        permissions = list(
+            Permission.objects.using(using).filter(
+                codename__in=codenames, content_type__app_label__in=PERMISSION_APPS
+            )
+        )
+        for missing in sorted(set(codenames) - {p.codename for p in permissions}):
+            print(f"El permiso '{missing}' no existe. Verifica los permisos.")
+        # Only adds the missing ones, also to groups that already existed:
+        # permissions given by hand are kept.
+        group.permissions.add(*permissions)
 
 
 # Conectar la señal
