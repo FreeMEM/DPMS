@@ -2,7 +2,7 @@ import React, { useState, useEffect, useContext } from "react";
 import { useNavigate, useSearchParams, Link } from "react-router-dom";
 import { AuthContext } from "../../AuthContext";
 import ModalForgotPassword from "./ModalForgotPassword";
-import { Box, Button, TextField, Typography, Paper, FormControl, FormLabel, Divider } from "@mui/material";
+import { Box, Button, TextField, Typography, Paper, FormControl, FormLabel, Divider, Link as MuiLink } from "@mui/material";
 import { useTranslation } from "react-i18next";
 import { useTheme } from "@mui/material/styles";
 import axiosWrapper from "../../utils/AxiosWrapper";
@@ -213,8 +213,9 @@ const Login = () => {
           <FormControl>
             <Box sx={{ display: "flex", justifyContent: "space-between" }}>
               <FormLabel htmlFor="password">{t("Password")}</FormLabel>
-              <Link
+              <MuiLink
                 component="button"
+                type="button"
                 onClick={handleClickOpen}
                 variant="body2"
                 style={{ textDecoration: "none", color: theme.palette.primary.main }}
@@ -222,7 +223,7 @@ const Login = () => {
                 <Typography variant="body2" align="right">
                   {t("Forgot your Password?")}
                 </Typography>
-              </Link>
+              </MuiLink>
             </Box>
             <TextField
               error={passwordError}

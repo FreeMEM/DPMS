@@ -1,8 +1,13 @@
 import React from "react";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
-import { AuthContext } from "../../../@dpms-freemem/AuthContext"; // Ajusta la ruta según tu estructura
+import { AuthContext } from "../../../AuthContext";
 import Login from "../Login"; // Ajusta la ruta según tu estructura
 import { BrowserRouter as Router } from "react-router-dom";
+
+// The page loads the current edition; no network in tests
+jest.mock("../../../utils/AxiosWrapper", () => () => ({
+  get: jest.fn().mockResolvedValue({ data: [] }),
+}));
 
 // Mock de `useTranslation` para evitar problemas con las traducciones
 jest.mock("react-i18next", () => ({
@@ -36,7 +41,7 @@ describe("Login Component", () => {
     // Verifica que los campos de entrada se rendericen correctamente
     expect(screen.getByLabelText(/Email/i)).toBeInTheDocument();
     expect(screen.getByLabelText(/Password/i)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /Sign in/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Sign in$/i })).toBeInTheDocument();
   });
 
   test("allows user to input email and password", () => {
@@ -55,7 +60,7 @@ describe("Login Component", () => {
     renderLogin();
 
     // Intenta enviar el formulario sin ningún dato
-    fireEvent.click(screen.getByRole("button", { name: /Sign in/i }));
+    fireEvent.click(screen.getByRole("button", { name: /^Sign in$/i }));
 
     // Verifica que la función `login` no se haya llamado debido a la validación fallida
     expect(mockLogin).not.toHaveBeenCalled();
@@ -64,7 +69,7 @@ describe("Login Component", () => {
     fireEvent.change(screen.getByLabelText(/Email/i), { target: { value: "invalid-email" } });
     fireEvent.change(screen.getByLabelText(/Password/i), { target: { value: "short" } });
 
-    fireEvent.click(screen.getByRole("button", { name: /Sign in/i }));
+    fireEvent.click(screen.getByRole("button", { name: /^Sign in$/i }));
 
     // Verifica nuevamente que la función `login` no se haya llamado
     expect(mockLogin).not.toHaveBeenCalled();
@@ -78,7 +83,7 @@ describe("Login Component", () => {
     fireEvent.change(screen.getByLabelText(/Password/i), { target: { value: "password123" } });
 
     // Enviar el formulario
-    fireEvent.click(screen.getByRole("button", { name: /Sign in/i }));
+    fireEvent.click(screen.getByRole("button", { name: /^Sign in$/i }));
 
     // Espera que la función `login` haya sido llamada con los datos correctos
     await waitFor(() => {
@@ -99,7 +104,7 @@ describe("Login Component", () => {
     fireEvent.change(screen.getByLabelText(/Password/i), { target: { value: "password123" } });
 
     // Enviar el formulario
-    fireEvent.click(screen.getByRole("button", { name: /Sign in/i }));
+    fireEvent.click(screen.getByRole("button", { name: /^Sign in$/i }));
 
     // Espera que se muestre el mensaje de error
     await waitFor(() => {

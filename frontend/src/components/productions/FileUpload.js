@@ -9,7 +9,6 @@ import {
   IconButton,
   Typography,
   Alert,
-  Chip,
 } from '@mui/material';
 import { Delete as DeleteIcon, CloudUpload as UploadIcon } from '@mui/icons-material';
 import { useTranslation } from 'react-i18next';

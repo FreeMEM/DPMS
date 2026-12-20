@@ -49,7 +49,7 @@ const ProductionDetail = () => {
     } finally {
       setLoading(false);
     }
-  }, [id]);
+  }, [id, t]);
 
   useEffect(() => {
     fetchProduction();
