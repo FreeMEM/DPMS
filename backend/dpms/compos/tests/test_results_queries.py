@@ -93,7 +93,7 @@ def test_compo_results_scores_positions_and_video(has_compo, owner):
     data, _ = get_results(has_compo)
 
     rows = [(r["position"], r["production"]["title"], r["score"], r["votes_count"]) for r in data["results"]]
-    assert rows == [(1, "High", 27.0, 3), (2, "Low", 5.0, 2), (3, "None", 0.0, 0)]
+    assert rows == [(1, "High", 9.0, 3), (2, "Low", 2.5, 2), (3, "None", 0.0, 0)]
     assert data["total_count"] == 3
     high = data["results"][0]["production"]
     assert high["video_url"].endswith("files/demo.mp4")

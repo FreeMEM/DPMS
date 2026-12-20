@@ -125,6 +125,17 @@ class VotingConfiguration(BaseModel):
         public_avg = public_votes.aggregate(Avg("score"))["score__avg"] or 0
         jury_avg = jury_votes.aggregate(Avg("score"))["score__avg"] or 0
 
+        return self.score_from_averages(public_avg, jury_avg)
+
+    def score_from_averages(self, public_avg, jury_avg):
+        """
+        Final score from the average public and jury scores (None counts as 0).
+
+        Used directly when the averages are already computed in the query.
+        """
+        public_avg = public_avg or 0
+        jury_avg = jury_avg or 0
+
         if self.voting_mode == "public":
             return public_avg
         elif self.voting_mode == "jury":

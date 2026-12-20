@@ -45,13 +45,12 @@ def stage():
         start=timezone.now(),
         created_by=org,
     )
-    # Five productions; total scores 50, 40, 30, 20, 10 -> positions 1..5
+    # Five productions; average scores 10, 8, 6, 4, 2 -> positions 1..5
     for i, title in enumerate(["First", "Second", "Third", "Fourth", "Fifth"]):
         prod = Production.objects.create(
             title=title, authors="a", uploaded_by=org, edition=edition, compo=compo
         )
-        for _ in range(5 - i):
-            Vote.objects.create(user=make_user(), production=prod, score=10)
+        Vote.objects.create(user=make_user(), production=prod, score=10 - 2 * i)
     config = StageRunnerConfig.objects.create(edition=edition)
     slide = StageSlide.objects.create(config=config, name="Results", slide_type="results_live", has_compo=has_compo)
     control = StageControl.objects.create(config=config, current_slide=slide)
