@@ -35,7 +35,7 @@ from dpms.compos.serializers import (
     VotingResultsSerializer,
     VotingStatsSerializer,
 )
-from dpms.compos.permissions import IsAdminOrReadOnly, IsOwnerOrAdmin
+from dpms.compos.permissions import IsAdminOrReadOnly, IsAdminUser, IsOwnerOrAdmin
 
 
 class VotingConfigurationViewSet(viewsets.ModelViewSet):
@@ -554,11 +554,12 @@ class VotingPeriodViewSet(viewsets.ModelViewSet):
         return Response(serializer.data)
 
 
-class VotingResultsViewSet(viewsets.ReadOnlyModelViewSet):
+class VotingResultsViewSet(viewsets.ViewSet):
     """
     ViewSet for viewing voting results.
 
-    This is a read-only viewset for published results.
+    Only custom actions: edition_results (published results, public) and
+    stats (admins only). There is no list or detail.
     """
 
     permission_classes = [AllowAny]
@@ -709,10 +710,10 @@ class VotingResultsViewSet(viewsets.ReadOnlyModelViewSet):
             "all_results": results,
         })
 
-    @action(detail=False, methods=["get"])
+    @action(detail=False, methods=["get"], permission_classes=[IsAuthenticated, IsAdminUser])
     def stats(self, request):
         """
-        Get voting statistics for an edition.
+        Get voting statistics for an edition (admins only).
 
         GET /api/voting-results/stats/?edition={id}
         """

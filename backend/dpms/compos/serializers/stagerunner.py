@@ -310,15 +310,6 @@ class StageControlProductionSerializer(serializers.Serializer):
     production_index = serializers.IntegerField(required=False)
 
 
-class StageControlCommandSerializer(serializers.Serializer):
-    """Serializer for sending commands"""
-    command = serializers.ChoiceField(choices=[
-        'next', 'prev', 'play', 'pause',
-        'next_production', 'prev_production',
-        'reveal_next', 'reveal_all', 'reset_reveal'
-    ])
-
-
 # Presentation serializers
 class PresentationSlideInlineSerializer(serializers.ModelSerializer):
     """Inline serializer for slides within a presentation"""
