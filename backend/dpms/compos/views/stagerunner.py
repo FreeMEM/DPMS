@@ -7,8 +7,7 @@ from rest_framework.permissions import IsAuthenticated, AllowAny
 from rest_framework.parsers import MultiPartParser, FormParser, JSONParser
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
-from django.db.models import Sum, Count
-from django.db.models.functions import Coalesce
+from django.db.models import Avg, Count, Q
 
 from dpms.compos.models import (
     StageRunnerConfig,
@@ -21,6 +20,7 @@ from dpms.compos.models import (
     HasCompo,
     Edition,
     Sponsor,
+    VotingConfiguration,
 )
 from dpms.compos.serializers import (
     StageRunnerConfigSerializer,
@@ -1092,21 +1092,28 @@ class StageRunnerDataViewSet(viewsets.ViewSet):
         """
         has_compo = get_object_or_404(HasCompo, pk=has_compo_id)
 
-        # Scores and vote counts in the same query, and the files the
-        # serializer needs in one more, instead of several queries per production.
+        # Same score and order as the published results
+        # (VotingResultsViewSet.edition_results): public and jury averages,
+        # combined as the edition's voting mode says. Averages and vote counts
+        # in the same query, and the files the serializer needs in one more.
+        voting_config = (
+            getattr(has_compo.edition, 'voting_config', None) or VotingConfiguration()
+        )
         productions = Production.objects.filter(
             edition=has_compo.edition,
             compo=has_compo.compo
         ).annotate(
-            total_score=Coalesce(Sum('votes__score'), 0),
+            public_avg=Avg('votes__score', filter=Q(votes__is_jury_vote=False)),
+            jury_avg=Avg('votes__score', filter=Q(votes__is_jury_vote=True)),
             votes_count=Count('votes'),
         ).prefetch_related('files')
 
         results = []
         for prod in productions:
+            score = voting_config.score_from_averages(prod.public_avg, prod.jury_avg)
             results.append({
                 'production': ProductionForStageSerializer(prod).data,
-                'score': float(prod.total_score),
+                'score': round(float(score), 2),
                 'votes_count': prod.votes_count,
                 'position': 0  # Will be set after sorting
             })
