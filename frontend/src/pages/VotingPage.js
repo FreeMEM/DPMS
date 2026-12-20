@@ -11,6 +11,8 @@ import {
   Rating,
   Snackbar,
   Divider,
+  TextField,
+  Button,
 } from '@mui/material';
 import {
   HowToVote as VoteIcon,
@@ -35,6 +37,10 @@ const VotingPage = () => {
   const [votingConfig, setVotingConfig] = useState(null);
   const [saving, setSaving] = useState({});
   const [snackbar, setSnackbar] = useState({ open: false, message: '', severity: 'success' });
+  // Attendance verification, only checked when the edition asks for a code
+  const [isVerified, setIsVerified] = useState(null);
+  const [attendanceCode, setAttendanceCode] = useState('');
+  const [redeeming, setRedeeming] = useState(false);
 
   // Load open voting periods and editions
   useEffect(() => {
@@ -86,8 +92,14 @@ const VotingPage = () => {
 
       // Config is an array, get first element
       const configs = configRes.data;
-      if (Array.isArray(configs) && configs.length > 0) {
-        setVotingConfig(configs[0]);
+      const config = Array.isArray(configs) && configs.length > 0 ? configs[0] : null;
+      setVotingConfig(config);
+
+      if (config?.access_mode === 'code') {
+        const verificationRes = await votingAPI.myVerification(editionId);
+        setIsVerified(verificationRes.data.is_verified);
+      } else {
+        setIsVerified(null);
       }
     } catch (err) {
       console.error('Error loading edition data:', err);
@@ -152,6 +164,35 @@ const VotingPage = () => {
     }
   };
 
+  const handleRedeemCode = async () => {
+    const code = attendanceCode.trim();
+    if (!code) return;
+
+    setRedeeming(true);
+    try {
+      await votingAPI.useAttendanceCode(code);
+      const verificationRes = await votingAPI.myVerification(selectedEdition);
+      setIsVerified(verificationRes.data.is_verified);
+      setAttendanceCode('');
+      setSnackbar(
+        verificationRes.data.is_verified
+          ? { open: true, message: t('Code redeemed: you can vote now'), severity: 'success' }
+          : { open: true, message: t('That code is for another edition'), severity: 'warning' }
+      );
+    } catch (err) {
+      const detail = err.response?.data;
+      const reason = detail?.code?.[0] || detail?.error;
+      const message = reason === 'Code already used'
+        ? t('Code already used')
+        : reason === 'Invalid code'
+          ? t('Invalid code')
+          : reason || t('Invalid code');
+      setSnackbar({ open: true, message, severity: 'error' });
+    } finally {
+      setRedeeming(false);
+    }
+  };
+
   // Group productions by compo
   const productionsByCompo = {};
   productions.forEach((prod) => {
@@ -165,6 +206,7 @@ const VotingPage = () => {
   // Check if user can vote (open or jury mode)
   const isJuryMode = votingConfig?.voting_mode === 'jury';
   const isMixedMode = votingConfig?.voting_mode === 'mixed';
+  const needsAttendanceCode = votingConfig?.access_mode === 'code' && isVerified === false;
 
   const getVotingModeLabel = () => {
     if (isJuryMode) return t('Jury voting only');
@@ -266,6 +308,34 @@ const VotingPage = () => {
             />
           </Box>
 
+          {needsAttendanceCode && (
+            <Alert severity="info" sx={{ mb: 3 }}>
+              <Typography variant="body2" sx={{ mb: 1.5 }}>
+                {t('This edition asks for an attendance code to vote. Enter the code you got at the party.')}
+              </Typography>
+              <Box
+                component="form"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  handleRedeemCode();
+                }}
+                sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}
+              >
+                <TextField
+                  size="small"
+                  label={t('Attendance code')}
+                  value={attendanceCode}
+                  onChange={(e) => setAttendanceCode(e.target.value)}
+                  disabled={redeeming}
+                  inputProps={{ autoComplete: 'off' }}
+                />
+                <Button type="submit" variant="contained" disabled={redeeming || !attendanceCode.trim()}>
+                  {t('Redeem')}
+                </Button>
+              </Box>
+            </Alert>
+          )}
+
           {loading ? (
             <Box sx={{ display: 'flex', justifyContent: 'center', p: 4 }}>
               <CircularProgress />
@@ -352,7 +422,7 @@ const VotingPage = () => {
                                   handleVote(production.id, Math.round(newValue * 2));
                                 }
                               }}
-                              disabled={isSaving}
+                              disabled={isSaving || needsAttendanceCode}
                               sx={{
                                 '& .MuiRating-iconFilled': { color: 'primary.main' },
                                 '& .MuiRating-iconHover': { color: 'primary.light' },

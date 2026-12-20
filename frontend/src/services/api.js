@@ -91,6 +91,8 @@ export const votingAPI = {
   updateVote: (id, data) => getAxios().patch(`/api/votes/${id}/`, data),
   currentPeriods: () => getAxios().get('/api/voting-periods/current/'),
   getConfig: (editionId) => getAxios().get('/api/voting-config/', { params: { edition: editionId } }),
+  myVerification: (editionId) => getAxios().get('/api/attendee-verification/me/', { params: { edition: editionId } }),
+  useAttendanceCode: (code) => getAxios().post('/api/attendance-codes/use/', { code }),
 };
 
 // Voting Results API
