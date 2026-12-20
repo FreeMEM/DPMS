@@ -44,6 +44,16 @@ from dpms.compos.serializers import (
 from dpms.compos.permissions import IsAdminUser
 
 
+# Slide types that show the results of a compo.
+RESULTS_SLIDE_TYPES = ('results_live', 'results_final', 'podium')
+
+
+def is_dpms_admin(user):
+    return bool(
+        user and user.is_authenticated and user.groups.filter(name='DPMS Admins').exists()
+    )
+
+
 class StageRunnerConfigViewSet(viewsets.ModelViewSet):
     """
     ViewSet for managing StageRunner configurations.
@@ -84,6 +94,11 @@ class StageRunnerConfigViewSet(viewsets.ModelViewSet):
 
         return queryset
 
+    def perform_create(self, serializer):
+        """Create the stage control together with the config"""
+        config = serializer.save()
+        StageControl.objects.get_or_create(config=config)
+
     @action(detail=False, methods=['get'], permission_classes=[AllowAny], url_path='by-edition')
     def by_edition(self, request):
         """
@@ -119,8 +134,9 @@ class StageRunnerConfigViewSet(viewsets.ModelViewSet):
             'control'
         ).select_related('edition').get(pk=config.pk)
 
-        # Ensure control object exists
-        StageControl.objects.get_or_create(config=config)
+        # Only organizers create the control here: a public GET does not write.
+        if is_dpms_admin(request.user):
+            StageControl.objects.get_or_create(config=config)
 
         serializer = StageRunnerFullStateSerializer(config)
         return Response(serializer.data)
@@ -350,9 +366,20 @@ class StageControlViewSet(viewsets.ModelViewSet):
                 status=status.HTTP_400_BAD_REQUEST
             )
 
-        control, created = StageControl.objects.get_or_create(
-            config_id=config_id
-        )
+        if not str(config_id).isdigit():
+            return Response(
+                {'error': 'config parameter must be an id'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+        config = get_object_or_404(StageRunnerConfig, pk=config_id)
+
+        control = StageControl.objects.filter(config=config).first()
+        if control is None:
+            if is_dpms_admin(request.user):
+                control = StageControl.objects.create(config=config)
+            else:
+                # Default state, not saved: a public GET does not write.
+                control = StageControl(config=config)
         serializer = StageControlDetailSerializer(control)
         return Response(serializer.data)
 
@@ -1091,14 +1118,44 @@ class StageRunnerDataViewSet(viewsets.ViewSet):
         for i, r in enumerate(results):
             r['position'] = i + 1
 
+        total = len(results)
+        if not self._can_see_all_results(request, has_compo):
+            # Without a session, before the results are published, only the
+            # positions already revealed on stage (from the last one up).
+            revealed = self._revealed_positions(has_compo)
+            results = [r for r in results if r['position'] > total - revealed] if revealed else []
+
         return Response({
             'compo': {
                 'id': has_compo.id,
                 'name': has_compo.compo.name,
             },
             'results': results,
-            'total_count': len(results)
+            'total_count': total
         })
+
+    @staticmethod
+    def _can_see_all_results(request, has_compo):
+        """Organizers always; everybody once the edition's results are published."""
+        if is_dpms_admin(request.user):
+            return True
+        config = getattr(has_compo.edition, 'voting_config', None)
+        return bool(config and config.results_published)
+
+    @staticmethod
+    def _revealed_positions(has_compo):
+        """How many positions of this compo are revealed on stage right now."""
+        control = StageControl.objects.filter(
+            config__edition_id=has_compo.edition_id
+        ).select_related('current_slide').first()
+        slide = control.current_slide if control else None
+        if (
+            slide is None
+            or slide.has_compo_id != has_compo.id
+            or slide.slide_type not in RESULTS_SLIDE_TYPES
+        ):
+            return 0
+        return control.revealed_positions
 
     @action(detail=False, methods=['get'], url_path='sponsors/(?P<edition_id>[^/.]+)')
     def sponsors(self, request, edition_id=None):

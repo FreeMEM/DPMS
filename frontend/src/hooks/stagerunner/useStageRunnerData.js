@@ -48,7 +48,7 @@ export const useCompoData = (hasCompoId) => {
 /**
  * Fetches compo results with scores
  */
-export const useCompoResults = (hasCompoId) => {
+export const useCompoResults = (hasCompoId, revealedPositions = 0) => {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
@@ -74,7 +74,9 @@ export const useCompoResults = (hasCompoId) => {
     };
 
     fetchData();
-  }, [hasCompoId]);
+    // Fetched again on each reveal: without a session the API only sends the
+    // positions already revealed.
+  }, [hasCompoId, revealedPositions]);
 
   return { data, loading, error };
 };
@@ -209,13 +211,14 @@ export const useStageControl = (configId, pollInterval = 5000) => {
 /**
  * Combined hook for all StageRunner dynamic data
  */
-export const useStageRunnerData = (config, currentSlide) => {
+export const useStageRunnerData = (config, currentSlide, revealedPositions = 0) => {
   const editionId = config?.edition;
   const hasCompoId = currentSlide?.has_compo;
 
   const { data: compoData, loading: compoLoading } = useCompoData(hasCompoId);
   const { data: resultsData, loading: resultsLoading } = useCompoResults(
-    ['results_live', 'results_final', 'podium'].includes(currentSlide?.slide_type) ? hasCompoId : null
+    ['results_live', 'results_final', 'podium'].includes(currentSlide?.slide_type) ? hasCompoId : null,
+    revealedPositions
   );
   const { sponsors, loading: sponsorsLoading } = useSponsors(editionId);
   const { edition, loading: editionLoading } = useEditionInfo(editionId);

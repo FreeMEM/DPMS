@@ -197,19 +197,23 @@ export const ResultsTableRenderer = ({
   showPosition = true,
   showScore = true,
   revealedPositions = 0,
+  totalCount,
   styles,
 }) => {
-  // Show results from end based on revealed positions
-  // If revealedPositions is 0, show nothing
-  // If revealedPositions is 3, show positions 3, 2, 1 (last three)
-  const totalResults = results.length;
-  const startIndex = revealedPositions > 0 ? Math.max(0, totalResults - revealedPositions) : totalResults;
-  const visibleResults = results.slice(startIndex);
+  // Show results from the last position up, as they are revealed.
+  // If revealedPositions is 0, show nothing; if it is 3, the last three.
+  // Without a session the API only sends the revealed positions, so each row
+  // uses its own position and totalCount is the size of the whole ranking.
+  const totalResults = totalCount ?? results.length;
+  const positionOf = (result, index) => result.position ?? index + 1;
+  const visibleResults = revealedPositions > 0
+    ? results.filter((result, index) => positionOf(result, index) > totalResults - revealedPositions)
+    : [];
 
   return (
     <Box sx={{ width: '100%', height: '100%', overflow: 'hidden' }}>
-      {visibleResults.map((result, displayIndex) => {
-        const actualPosition = startIndex + displayIndex + 1;
+      {visibleResults.map((result) => {
+        const actualPosition = positionOf(result, results.indexOf(result));
         const isJustRevealed = actualPosition === totalResults - revealedPositions + 1;
 
         return (
@@ -281,14 +285,16 @@ export const ResultsTableRenderer = ({
  * Renders animated podium for top 3
  */
 export const PodiumRenderer = ({ results = [], showPoints = true, styles }) => {
-  const top3 = results.slice(0, 3);
+  // By position, so a missing place leaves its step empty instead of moving the others
+  const atPosition = (position) =>
+    results.find((result, index) => (result.position ?? index + 1) === position);
+  const podiumOrder = [atPosition(2), atPosition(1), atPosition(3)];
 
-  if (top3.length === 0) {
+  if (!podiumOrder.some(Boolean)) {
     return null;
   }
 
-  // Reorder for podium display: 2nd, 1st, 3rd
-  const podiumOrder = [top3[1], top3[0], top3[2]].filter(Boolean);
+  // Podium display order: 2nd, 1st, 3rd
   const heights = ['60%', '80%', '50%'];
   const colors = ['#c0c0c0', '#ffd700', '#cd7f32'];
 
