@@ -440,7 +440,10 @@ class ProductionForStageSerializer(serializers.ModelSerializer):
 
     def get_video_url(self, obj):
         video_extensions = ['.mp4', '.webm', '.mov', '.avi', '.mkv']
-        for file in obj.files.filter(is_active=True, is_deleted=False):
+        # Filtered here so that prefetch_related('files') is used when present.
+        for file in obj.files.all():
+            if not file.is_active or file.is_deleted:
+                continue
             ext = file.original_filename.lower().split('.')[-1]
             if f'.{ext}' in video_extensions:
                 return file.file.url if file.file else None
