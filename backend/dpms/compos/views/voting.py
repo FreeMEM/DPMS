@@ -34,7 +34,7 @@ from dpms.compos.serializers import (
     VotingResultsSerializer,
     VotingStatsSerializer,
 )
-from dpms.compos.permissions import IsAdminOrReadOnly, IsOwnerOrAdmin
+from dpms.compos.permissions import IsAdminOrReadOnly, IsAdminUser, IsOwnerOrAdmin
 
 
 class VotingConfigurationViewSet(viewsets.ModelViewSet):
@@ -51,7 +51,14 @@ class VotingConfigurationViewSet(viewsets.ModelViewSet):
 
     queryset = VotingConfiguration.objects.all().select_related("edition")
     serializer_class = VotingConfigurationSerializer
-    permission_classes = [IsAuthenticated, IsOwnerOrAdmin]
+    permission_classes = [IsAuthenticated, IsAdminUser]
+
+    def get_permissions(self):
+        # Reading stays open to logged-in users: the voting page needs the
+        # edition's configuration. Everything else is for organizers.
+        if self.action in ["list", "retrieve"]:
+            return [IsAuthenticated()]
+        return [IsAuthenticated(), IsAdminUser()]
 
     def get_queryset(self):
         """Filter by edition if specified"""
@@ -106,7 +113,9 @@ class AttendanceCodeViewSet(viewsets.ModelViewSet):
 
     queryset = AttendanceCode.objects.all().select_related("edition", "used_by")
     serializer_class = AttendanceCodeSerializer
-    permission_classes = [IsAuthenticated, IsOwnerOrAdmin]
+    # Organizers only: listing unused codes is enough to redeem one and vote.
+    # Attendees only redeem their own code (the use action).
+    permission_classes = [IsAuthenticated, IsAdminUser]
 
     def get_queryset(self):
         """Filter by edition if specified"""
@@ -339,7 +348,14 @@ class JuryMemberViewSet(viewsets.ModelViewSet):
     """
 
     queryset = JuryMember.objects.all().select_related("user", "edition").prefetch_related("compos")
-    permission_classes = [IsAuthenticated, IsOwnerOrAdmin]
+    permission_classes = [IsAuthenticated, IsAdminUser]
+
+    def get_permissions(self):
+        # A jury member can read their own membership and progress
+        # (get_queryset filters); only organizers add, change or remove them.
+        if self.action in ["list", "retrieve", "voting_progress"]:
+            return [IsAuthenticated()]
+        return [IsAuthenticated(), IsAdminUser()]
 
     def get_serializer_class(self):
         """Return appropriate serializer"""
