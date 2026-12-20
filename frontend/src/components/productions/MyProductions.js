@@ -40,6 +40,8 @@ const MyProductions = () => {
 
   useEffect(() => {
     fetchProductions();
+  // Load once on mount: the fetch function is recreated on every render
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const fetchProductions = async () => {

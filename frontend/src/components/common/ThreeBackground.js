@@ -11,7 +11,6 @@ const ThreeBackground = ({ variant = "admin", effectIndex: externalEffectIndex }
   const containerRef = useRef(null);
   const rendererRef = useRef(null);
   const animationFrameRef = useRef(null);
-  const isInitializedRef = useRef(false);
   const mouseRef = useRef({ x: 0, y: 0 });
   const targetMouseRef = useRef({ x: 0, y: 0 });
   const lastFrameTimeRef = useRef(0);
@@ -664,7 +663,6 @@ const ThreeBackground = ({ variant = "admin", effectIndex: externalEffectIndex }
         for (let i = 0; i < rotation.trails.length && connectionIndex < maxConnections * 2; i++) {
           const trailData = rotation.trails[i];
           const trail = trailData.trail;
-          const color = trailData.color;
 
           // Draw trail as connected line segments
           for (let j = 0; j < trail.length - 1 && connectionIndex < maxConnections * 2; j++) {

@@ -77,6 +77,8 @@ const CompoFormPage = () => {
     if (isEdit) {
       fetchCompo();
     }
+    // Reload when the id changes: the fetch function is recreated on every render
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
 
   const fetchCompo = async () => {

@@ -514,7 +514,6 @@ const CompoCard = ({ hasCompo, results, resultsPublished, onProductionClick, sho
 
 const ComposList = () => {
   const { t } = useTranslation();
-  const navigate = useNavigate();
   const [editions, setEditions] = useState([]);
   const [selectedEdition, setSelectedEdition] = useState(null);
   const [compos, setCompos] = useState([]);
@@ -527,6 +526,8 @@ const ComposList = () => {
 
   useEffect(() => {
     fetchEditions();
+  // Load once on mount: the fetch function is recreated on every render
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const fetchEditionData = useCallback(async (editionId) => {

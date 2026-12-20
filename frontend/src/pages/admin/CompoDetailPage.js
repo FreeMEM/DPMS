@@ -23,7 +23,7 @@ import {
 } from '@mui/icons-material';
 import { useNavigate, useParams } from 'react-router-dom';
 import AdminLayout from '../../components/admin/AdminLayout';
-import { LoadingSpinner, InfoField, EmptyState } from '../../components/admin/common';
+import { LoadingSpinner, EmptyState } from '../../components/admin/common';
 import { formatDateTime } from '../../utils/dateFormatting';
 import axiosWrapper from '../../utils/AxiosWrapper';
 
@@ -37,6 +37,8 @@ const CompoDetailPage = () => {
 
   useEffect(() => {
     fetchCompo();
+  // Reload when the id changes: the fetch function is recreated on every render
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
 
   const fetchCompo = async () => {

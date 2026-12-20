@@ -27,9 +27,6 @@ import {
   Tabs,
   Tab,
   Tooltip,
-  ImageList,
-  ImageListItem,
-  ImageListItemBar,
   Fab,
   Backdrop,
 } from "@mui/material";
@@ -93,6 +90,8 @@ const Gallery = () => {
 
   useEffect(() => {
     fetchData();
+  // Reload when the selected edition changes: the fetch function is recreated on every render
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedEdition]);
 
   useEffect(() => {
